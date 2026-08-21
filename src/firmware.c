@@ -1,37 +1,49 @@
 #include "firmware.h"
 
+#include <openssl/evp.h>
 #include <string.h>
 
-/*
- * Simplified digest function for demonstration purposes.
- *
- * This is NOT a cryptographic hash function.
- * Production secure boot implementations must use a
- * standardized cryptographic algorithm such as SHA-256.
- */
-void firmware_calculate_digest(const uint8_t *data,
+bool firmware_calculate_digest(const uint8_t *data,
                                size_t size,
-                               uint8_t digest[32])
+                               uint8_t digest[FIRMWARE_DIGEST_SIZE])
 {
-    uint32_t state = 0x811C9DC5u;
+    EVP_MD_CTX *ctx;
+    unsigned int digest_length = 0;
+    bool success = false;
 
-    for (size_t i = 0; i < size; ++i) {
-        state ^= data[i];
-        state *= 16777619u;
+    if (data == NULL || digest == NULL) {
+        return false;
     }
 
-    for (size_t i = 0; i < 32; ++i) {
-        state ^= (uint32_t)i;
-        state *= 16777619u;
+    ctx = EVP_MD_CTX_new();
 
-        digest[i] = (uint8_t)((state >> ((i % 4) * 8)) & 0xFFu);
+    if (ctx == NULL) {
+        return false;
     }
+
+    if (EVP_DigestInit_ex(ctx, EVP_sha256(), NULL) != 1) {
+        goto cleanup;
+    }
+
+    if (EVP_DigestUpdate(ctx, data, size) != 1) {
+        goto cleanup;
+    }
+
+    if (EVP_DigestFinal_ex(ctx, digest, &digest_length) != 1) {
+        goto cleanup;
+    }
+
+    success = (digest_length == FIRMWARE_DIGEST_SIZE);
+
+cleanup:
+    EVP_MD_CTX_free(ctx);
+    return success;
 }
 
 bool firmware_verify(const firmware_image_t *firmware,
                      uint32_t minimum_version)
 {
-    uint8_t calculated_digest[32];
+    uint8_t calculated_digest[FIRMWARE_DIGEST_SIZE];
 
     if (firmware == NULL ||
         firmware->image == NULL ||
@@ -39,28 +51,26 @@ bool firmware_verify(const firmware_image_t *firmware,
         return false;
     }
 
-    /*
-     * Anti-rollback protection:
-     * reject firmware versions below the minimum accepted version.
-     */
+    /* Anti-rollback protection. */
     if (firmware->version < minimum_version) {
         return false;
     }
 
-    firmware_calculate_digest(
-        firmware->image,
-        firmware->image_size,
-        calculated_digest
-    );
+    if (!firmware_calculate_digest(
+            firmware->image,
+            firmware->image_size,
+            calculated_digest)) {
+        return false;
+    }
 
     /*
-     * Demonstration only:
-     * compare the calculated digest with the stored authentication value.
+     * Demonstration authentication model:
+     * compare the calculated SHA-256 digest with the stored value.
      *
-     * A production implementation would perform proper cryptographic
-     * signature verification using a trusted public key.
+     * A production secure-boot implementation would normally
+     * verify a digital signature using a trusted public key.
      */
     return memcmp(calculated_digest,
                   firmware->signature,
-                  sizeof(calculated_digest)) == 0;
+                  FIRMWARE_DIGEST_SIZE) == 0;
 }
