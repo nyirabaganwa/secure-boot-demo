@@ -9,6 +9,8 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+find_package(OpenSSL REQUIRED)
+
 add_library(firmware
     src/firmware.c
 )
@@ -16,6 +18,11 @@ add_library(firmware
 target_include_directories(firmware
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_link_libraries(firmware
+    PUBLIC
+        OpenSSL::Crypto
 )
 
 target_compile_options(firmware
