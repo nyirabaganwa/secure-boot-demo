@@ -25,3 +25,19 @@ target_compile_options(firmware
         -Wpedantic
         -Werror
 )
+
+enable_testing()
+
+add_executable(firmware_tests
+    tests/test_firmware.c
+)
+
+target_link_libraries(firmware_tests
+    PRIVATE
+        firmware
+)
+
+add_test(
+    NAME firmware_tests
+    COMMAND firmware_tests
+)
