@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.16)
+
+project(secure_boot_demo
+    VERSION 1.0
+    LANGUAGES C
+)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+add_library(firmware
+    src/firmware.c
+)
+
+target_include_directories(firmware
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_compile_options(firmware
+    PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Werror
+)
